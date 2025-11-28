@@ -7,6 +7,16 @@ import ActionPanel from './components/ActionPanel'
 import { Seat } from './components/ui'
 import RoomInfo from './components/RoomInfo'
 
+function getOrCreateUserId(): string {
+  let userId = localStorage.getItem('mahjongUserId')
+  if (!userId) {
+    // 如果不存在，创建一个随机ID并存储
+    userId = 'user-' + Math.random().toString(36).substring(2, 11)
+    localStorage.setItem('mahjongUserId', userId)
+  }
+  return userId
+}
+
 export default function App() {
   const [state, setState] = useState<WSState>('disconnected')
   const [roomId, setRoomId] = useState('lobby')
@@ -16,8 +26,12 @@ export default function App() {
   const [nowTs, setNowTs] = useState(Date.now())
   const [windowSize, setWindowSize] = useState({ width: window.innerWidth, height: window.innerHeight })
 
+  const userId = useMemo(() => getOrCreateUserId(), [])
   const wsUrl = import.meta.env.VITE_WS_URL
-  const client = useMemo(() => new WSClient({ url: wsUrl }), [])
+  const client = useMemo(() => new WSClient({ 
+    url: wsUrl,
+    userId: userId
+  }), [wsUrl, userId])
 
   useEffect(() => {
     const onResize = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight })
@@ -38,7 +52,7 @@ export default function App() {
   }, [client])
 
   const joinRoom = () => {
-    client.join(roomId.trim() || 'lobby', name.trim() || 'guest')
+    client.join(roomId.trim() || 'lobby', name.trim() || 'guest', userId)
   }
 
   const isYourTurn = !!(game && game.players?.some((p: any) => p.you && p.turn) && game.expectsDiscard)
